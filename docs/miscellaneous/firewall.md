@@ -31,9 +31,9 @@ These are opened by `confluentd` itself.
 | Port | Protocol | Network | Purpose |
 | ---- | -------- | ------- | ------- |
 | 13001 | TCP | Deployment, and external if native TLS API clients connect there | Node credential handout during deployment, TLS client API, and [collective](../advanced_topics/collective.md) peer traffic |
-| 67 | UDP | Deployment | DHCPv4 and PXE |
+| 67 | UDP | Deployment | DHCPv4, including PXE and the initial UEFI HTTP Boot URL |
 | 547 | UDP | Deployment | DHCPv6, for network boot over IPv6 |
-| 4011 | UDP | Deployment | ProxyDHCP, for booting alongside an independent DHCP server |
+| 4011 | UDP | Deployment | ProxyDHCP for IPv4 PXE and iPXE, needed even without another DHCP server |
 | 427 | UDP | BMC | SLP [hardware discovery](../user_reference/confluentdiscovery.md) |
 | 1900 | UDP | BMC, deployment | SSDP. BMCs are discovered with it, and deploying nodes use it to find their confluent server |
 
@@ -55,8 +55,8 @@ The following are bound by confluent as well, but are not opened by the rules fu
 | Port | Protocol | Network | Daemon | Needed for |
 | ---- | -------- | ------- | ------ | ---------- |
 | 443 | TCP | Deployment, and external if the web interface is used | httpd or nginx | Always on the deployment network: the reverse proxy in front of confluent, the deployment payload, and the node API |
-| 80 | TCP | Deployment | httpd or nginx | PXE boot, always. UEFI HTTP boot only when `deployment.useinsecureprotocols` is set |
-| 69 | UDP | Deployment | tftpd | PXE boot. Confluent has no built-in TFTP server, it only stages the iPXE binaries |
+| 80 | TCP | Deployment | httpd or nginx | Firmware PXE and UEFI HTTP Boot when `deployment.useinsecureprotocols` is `firmware` or `always` |
+| 69 | UDP | Deployment | tftpd | Firmware PXE uses TFTP to load iPXE. Run a separate TFTP server to serve the binaries that confluent stages |
 | 22 | TCP | External, and deployment if `osdeploy initialize -l` was used | sshd | Administrative access, and node to server access if `osdeploy initialize -l` was used |
 | 53 | TCP and UDP | Deployment | dnsmasq or named | Optional. Only if this server resolves for the cluster, see [DNS and DHCP with dnsmasq](#dns-and-dhcp-with-dnsmasq-optional) |
 | 123 | UDP | Deployment | chronyd or ntpd | Optional. Only if this server is the cluster time source rather than an upstream one |
@@ -66,11 +66,10 @@ The following are bound by confluent as well, but are not opened by the rules fu
 | 2049, 111 | TCP | Deployment | nfsd, rpcbind | Optional. Only if this server exports NFS for shared collective state or node media |
 
 !!! warning
-    Plain HTTP on port 80 is required for PXE boot, not optional. Confluent declines to answer a PXE boot request
-    unless `deployment.useinsecureprotocols` is set to `firmware` or `always`, and the iPXE chainload URL it then
-    hands out is plain `http://`. The whole early boot payload follows over the same port: `boot.ipxe`, the kernel
-    and the initramfs. Only once the installer is running does the node switch to HTTPS for the API. UEFI HTTP boot
-    is the path that can stay on HTTPS only, by leaving `deployment.useinsecureprotocols` at its default of `never`.
+    Firmware PXE requires `deployment.useinsecureprotocols` set to `firmware` or `always`. The iPXE boot script URL
+    then uses plain HTTP on port 80. For UEFI HTTP Boot, confluent sends the initial boot URL through DHCPv4 on port
+    67 or DHCPv6 on port 547. The URL uses HTTPS with the default `never` setting and plain HTTP with `firmware` or
+    `always`. HTTPS boot requires firmware that supports HTTPS and trusts the server certificate.
 
 ### DNS and DHCP with dnsmasq (optional)
 
@@ -161,7 +160,7 @@ port is opened with a built-in service where one matches it exactly, and by numb
     firewall-cmd --permanent --zone=deployment --add-service=http         # 80/tcp, PXE boot, HTTP boot without TLS
     firewall-cmd --permanent --zone=deployment --add-service=tftp         # 69/udp, PXE boot
     firewall-cmd --permanent --zone=deployment --add-service=dhcpv6       # 547/udp, network boot over IPv6
-    firewall-cmd --permanent --zone=deployment --add-service=proxy-dhcp   # 4011/udp, ProxyDHCP, with a separate DHCP server
+    firewall-cmd --permanent --zone=deployment --add-service=proxy-dhcp   # 4011/udp, ProxyDHCP for IPv4 PXE and iPXE
     ```
 
     Port 1900 is opened by number rather than with the built-in `ssdp` service, and the BMC interface is trusted so
@@ -275,7 +274,7 @@ port is opened with a built-in service where one matches it exactly, and by numb
     ufw allow in on eno2 to any port 80 proto tcp     # HTTP, PXE boot, HTTP boot without TLS
     ufw allow in on eno2 to any port 69 proto udp     # TFTP, PXE boot
     ufw allow in on eno2 to any port 547 proto udp    # DHCPv6, network boot over IPv6
-    ufw allow in on eno2 to any port 4011 proto udp   # ProxyDHCP, with a separate DHCP server
+    ufw allow in on eno2 to any port 4011 proto udp   # ProxyDHCP for IPv4 PXE and iPXE
     ```
 
     If you use the web interface, allow HTTPS on the external interface as well:

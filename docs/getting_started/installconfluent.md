@@ -92,7 +92,7 @@ source /etc/profile.d/confluent_env.sh
     firewall-cmd --permanent --zone=public --add-service=http         # 80/tcp, PXE boot, HTTP boot without TLS
     firewall-cmd --permanent --zone=public --add-service=tftp         # 69/udp, PXE boot
     firewall-cmd --permanent --zone=public --add-service=dhcpv6       # 547/udp, network boot over IPv6
-    firewall-cmd --permanent --zone=public --add-service=proxy-dhcp   # 4011/udp, ProxyDHCP, with a separate DHCP server
+    firewall-cmd --permanent --zone=public --add-service=proxy-dhcp   # 4011/udp, ProxyDHCP for IPv4 PXE and iPXE
     firewall-cmd --reload
     ```
 
@@ -142,7 +142,7 @@ source /etc/profile.d/confluent_env.sh
     firewall-cmd --permanent --zone=public --add-service=http         # 80/tcp, PXE boot, HTTP boot without TLS
     firewall-cmd --permanent --zone=public --add-service=tftp         # 69/udp, PXE boot
     firewall-cmd --permanent --zone=public --add-service=dhcpv6       # 547/udp, network boot over IPv6
-    firewall-cmd --permanent --zone=public --add-service=proxy-dhcp   # 4011/udp, ProxyDHCP, with a separate DHCP server
+    firewall-cmd --permanent --zone=public --add-service=proxy-dhcp   # 4011/udp, ProxyDHCP for IPv4 PXE and iPXE
     firewall-cmd --reload
     ```
 
@@ -197,7 +197,7 @@ source /etc/profile.d/confluent_env.sh
     ufw allow 80/tcp           # HTTP, PXE boot, HTTP boot without TLS
     ufw allow 69/udp           # TFTP, PXE boot
     ufw allow 547/udp          # DHCPv6, network boot over IPv6
-    ufw allow 4011/udp         # ProxyDHCP, with a separate DHCP server
+    ufw allow 4011/udp         # ProxyDHCP for IPv4 PXE and iPXE
     ```
 
     !!! warning
@@ -210,9 +210,9 @@ source /etc/profile.d/confluent_env.sh
         rule to the external, deployment or BMC interface it belongs on.
 
 !!! note
-    Plain http (port 80) is required for PXE boot, and the `deployment.useinsecureprotocols` attribute must be set to
-    `firmware` or `always` for confluent to answer a PXE boot request at all. UEFI HTTP boot is the path that can stay
-    on https only. TFTP is likewise only needed for PXE boot.
+    Firmware PXE requires TFTP and plain HTTP. Set `deployment.useinsecureprotocols` to `firmware` or `always`.
+    For UEFI HTTP Boot, the default `never` setting gives the firmware an HTTPS boot URL. If that URL loads iPXE,
+    iPXE can use ProxyDHCP (UDP port 4011) over IPv4 to get its boot script.
 
 See [Firewall and Network Ports](../miscellaneous/firewall.md) for the full port reference, a more advanced
 configuration that places the external, deployment and BMC networks in separate zones, and the optional DNS, NTP and
