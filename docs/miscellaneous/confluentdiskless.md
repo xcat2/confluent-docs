@@ -101,6 +101,8 @@ so it can be built on another architecture with emulation. `-` as file name writ
 
 `imgutil build` can build an image for a different architecture than the build
 host (e.g. an aarch64 image on an x86_64 host) using qemu user-mode emulation.
+To build natively on a host of the target architecture instead, see
+[Using another host to build diskless images](#using-another-host-to-build-diskless-images).
 For EL, the target architecture is detected automatically when building from a
 `-s` source tree; it may also be requested explicitly:
 
@@ -305,9 +307,22 @@ the addons and site specific content of the new server.
 
 ## Using another host to build diskless images
 
-If building an image is easier on another system, this is possible. For example, if the operating system mismatches or some software requires specific hardware to install. This is best accomplished
-by installing confluent on the 'build' system, but not bothering to define any nodes. This will include `osdeploy initialize` to have the profiles be complete, but the TLS and SSH data will not be carried over by the tar file and will take the site data from the target confluent instance. In this scenario, simply build
-as documented here and then use the procedure for moving an image between confluent servers to place the image into your deployment infrastructure.
+`imgutil build`, `exec`, `unpack` and `pack` accept an rsync style `host:/path` scratch directory to work on an image
+on another host. For example, this builds an aarch64 image natively on an aarch64 host instead of under emulation:
+
+```bash
+imgutil build -y arm01:/var/tmp/img
+imgutil exec arm01:/var/tmp/img -- dnf -y install vim
+imgutil pack arm01:/var/tmp/img myprofile
+```
+
+`build` and `exec` run on that host over ssh, so paths given to `-s`, `-r` and `-v` are paths there. `pack` and
+`unpack` run on the confluent server and copy the tree from or to that host. The other host needs passwordless root
+ssh, python3 and rsync 3.2.3 or newer, but no confluent. See the [`imgutil` man page](../manuals/imgutil.md) for
+details.
+
+Alternatively, install confluent on the build system without defining any nodes, build there as documented here, and
+use the procedure for [moving an image between confluent servers](#moving-an-image-between-confluent-servers).
 
 ## SLES 15 diskless image product selection
 
